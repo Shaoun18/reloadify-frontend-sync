@@ -4,7 +4,7 @@ Tags: reload, auto reload, live reload, auto refresh, page builder
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,18 @@ Feedback helps improve the plugin and supports future updates.
 4. **Extensions tab** — Optional SVG upload support (disabled by default) and Scroll To Top floating button controls, including position, color, and scroll-distance threshold.
 
 == Changelog ==
+
+= 1.4.2 =
+* Security: PHP setting values are strictly validated before they are saved or written to .htaccess, .user.ini or php.ini.
+* Security: on multisite, only super admins can change server configuration. DISALLOW_FILE_MODS is respected.
+* Security: rebuilt the SVG upload check with a real XML parser, covering sideloads and XML-RPC uploads.
+* Fix: Load More and Read More settings now work on block themes (Load More button did nothing).
+* Fix: Speed Boost no longer replaces the Cache-Control header for logged-in users or headers set by other code.
+* Fix: HTML minification no longer changes spaces inside attribute values.
+* Fix: the XML-RPC option now also removes pingback methods.
+* Fix: self-closing iframes are lazy-loaded with valid markup.
+* Performance: the live reload script no longer needs jQuery.
+* Improvement: only the three newest configuration backups are kept.
 
 = 1.4.1 =
 * Fixed **WebP/AVIF** conversion for generated image sizes and full-size images while preserving original files.

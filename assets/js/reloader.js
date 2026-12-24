@@ -1,5 +1,28 @@
-(function ($) {
+(function () {
     'use strict';
+
+    // Small fetch wrapper, so the frontend no longer has to load jQuery.
+    function request(options) {
+        var controller = window.AbortController ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, 5000) : null;
+        var init = { credentials: 'same-origin', cache: 'no-store', signal: controller ? controller.signal : undefined };
+        if (options.data) {
+            init.method = 'POST';
+            init.body = new URLSearchParams(options.data);
+        }
+        fetch(options.url, init).then(function (res) {
+            if (!res.ok) {
+                throw new Error(res.status);
+            }
+            return res.json();
+        }).then(function (json) {
+            clearTimeout(timer);
+            options.success(json);
+        }, function () {
+            clearTimeout(timer);
+            options.error();
+        });
+    }
 
     if (typeof ReloadifySync === 'undefined') {
         return;
@@ -638,13 +661,8 @@
         }
 
         function checkViaStaticFile() {
-            $.ajax({
+            request({
                 url: timestampUrl + (timestampUrl.indexOf('?') === -1 ? '?' : '&') + '_=' + Date.now(),
-                type: 'GET',
-                timeout: 5000,
-                cache: false,
-                dataType: 'json',
-                headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' },
                 success: function (response) {
                     try {
                         if (response && typeof response === 'object') {
@@ -680,11 +698,8 @@
         }
 
         function checkViaAjax() {
-            $.ajax({
+            request({
                 url: ReloadifySync.ajax_url,
-                type: 'POST',
-                timeout: 5000,
-                cache: false,
                 data: {
                     action: 'reloadify_reloader_check',
                     timestamp: currentTimestamp,
@@ -837,4 +852,4 @@
 
     init();
 
-})(jQuery);
+})();

@@ -49,6 +49,10 @@ class Reloadify_Content {
 	}
 
 	private static function enqueue( $tool ) {
+		// Block themes render shortcodes before wp_enqueue_scripts, so register here if needed.
+		if ( ! wp_script_is( 'reloadify-' . $tool, 'registered' ) ) {
+			self::register_assets();
+		}
 		wp_enqueue_style( 'reloadify-content' );
 
 		$handle = 'reloadify-' . $tool;

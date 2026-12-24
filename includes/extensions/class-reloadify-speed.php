@@ -18,7 +18,7 @@ class Reloadify_Speed
 	 * older revision are never served again (the version number alone isn't
 	 * enough when a fix ships without one).
 	 */
-	const CACHE_REV   = 3;
+	const CACHE_REV   = 4;
 
 	/**
 	 * Script handles that must never be deferred until first interaction.
@@ -558,7 +558,17 @@ class Reloadify_Speed
 			return;
 		}
 
-		if (! is_user_logged_in() && defined('WP_CACHE') && WP_CACHE) {
+		// Never replace a Cache-Control that core or another plugin set (it may carry private/no-store).
+		if (is_user_logged_in()) {
+			return;
+		}
+		foreach (headers_list() as $header) {
+			if (0 === stripos($header, 'Cache-Control:')) {
+				return;
+			}
+		}
+
+		if (defined('WP_CACHE') && WP_CACHE) {
 			return;
 		}
 
@@ -1767,6 +1777,13 @@ class Reloadify_Speed
 	public static function disable_xmlrpc()
 	{
 		add_filter('xmlrpc_enabled', '__return_false');
+		add_filter('xmlrpc_methods', [__CLASS__, 'remove_pingback_methods']);
+	}
+
+	public static function remove_pingback_methods($methods)
+	{
+		unset($methods['pingback.ping'], $methods['pingback.extensions.getPingbacks']);
+		return $methods;
 	}
 
 	/**

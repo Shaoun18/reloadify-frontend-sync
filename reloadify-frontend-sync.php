@@ -4,7 +4,7 @@
  * Plugin Name:       Reloadify Frontend Sync
  * Plugin URI:        https://wordpress.org/plugins/reloadify-frontend-sync/
  * Description:       Auto reload & cross-browser live reload for WordPress. Refresh frontend after every save in Elementor, Divi, Gutenberg. Server & image optimization.
- * Version:           1.4.1
+ * Version:           1.4.2
  * Author:            shaounchandrashill
  * Author URI:        https://shaoun18.github.io/
  * Text Domain:       reloadify-frontend-sync
@@ -19,7 +19,7 @@ if (! defined('ABSPATH')) {
 	exit;
 }
 
-define('RELOADIFY_VERSION', '1.4.1');
+define('RELOADIFY_VERSION', '1.4.2');
 define('RELOADIFY_PLUGIN_FILE', __FILE__);
 define('RELOADIFY_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('RELOADIFY_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -280,7 +280,7 @@ class Reloadify_Frontend_Sync
 		wp_enqueue_script(
 			'reloadify-reloader-js',
 			RELOADIFY_PLUGIN_URL . 'assets/js/reloader' . $suffix . '.js',
-			['jquery'],
+			[],
 			RELOADIFY_VERSION,
 			true
 		);

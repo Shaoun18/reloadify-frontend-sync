@@ -227,6 +227,8 @@ class Reloadify_Extras {
 		add_filter( 'upload_mimes', [ __CLASS__, 'allow_svg_mime' ] );
 		add_filter( 'wp_check_filetype_and_ext', [ __CLASS__, 'fix_svg_filetype' ], 10, 5 );
 		add_filter( 'wp_handle_upload_prefilter', [ __CLASS__, 'scan_svg_upload' ] );
+		add_filter( 'wp_handle_sideload_prefilter', [ __CLASS__, 'scan_svg_upload' ] );
+		add_filter( 'wp_upload_bits', [ __CLASS__, 'scan_svg_bits' ] );
 		add_action( 'admin_head', [ __CLASS__, 'svg_media_thumbnail_css' ] );
 		add_filter( 'wp_prepare_attachment_for_js', [ __CLASS__, 'fix_svg_media_js' ] );
 	}
@@ -246,29 +248,71 @@ class Reloadify_Extras {
 	}
 
 	public static function scan_svg_upload( $file ) {
-		if ( empty( $file['type'] ) || 'image/svg+xml' !== $file['type'] ) {
+		// Decide by file name: the MIME type is sent by the client and can be spoofed.
+		if ( empty( $file['name'] ) || ! preg_match( '/\.svgz?$/i', $file['name'] ) ) {
 			return $file;
 		}
-
-		$content = ! empty( $file['tmp_name'] ) ? @file_get_contents( $file['tmp_name'] ) : false;
-
-		if ( false === $content ) {
-			$file['error'] = __( 'Reloadify Frontend Sync could not scan this SVG before upload, so it was blocked to be safe.', 'reloadify-frontend-sync' );
-			return $file;
+		$content = ! empty( $file['tmp_name'] ) ? file_get_contents( $file['tmp_name'] ) : false;
+		if ( false === $content || ! self::is_safe_svg( $content ) ) {
+			$file['error'] = self::svg_error();
 		}
-
-		$is_risky = preg_match( '/<\s*script/i', $content )
-			|| preg_match( '/on[a-z]+\s*=\s*["\']/i', $content )
-			|| preg_match( '/javascript\s*:/i', $content )
-			|| preg_match( '/<\s*!doctype[^>]*entity/i', $content )
-			|| preg_match( '/<\s*foreignObject/i', $content );
-
-		if ( $is_risky ) {
-			$file['error'] = __( 'This SVG was blocked: it contains a script tag, an event-handler attribute, an external entity, or embedded HTML — any of which could run code in the browser.', 'reloadify-frontend-sync' );
-		}
-
 		return $file;
 	}
+
+	/** Covers XML-RPC and other wp_upload_bits() uploads. */
+	public static function scan_svg_bits( $upload ) {
+		if ( is_array( $upload ) && ! empty( $upload['name'] ) && preg_match( '/\.svgz?$/i', $upload['name'] )
+			&& ! self::is_safe_svg( (string) $upload['bits'] ) ) {
+			return self::svg_error();
+		}
+		return $upload;
+	}
+
+	private static function svg_error() {
+		return __( 'This SVG was blocked because it is not a clean SVG image: it may contain scripts, event handlers, entities or embedded HTML.', 'reloadify-frontend-sync' );
+	}
+
+	/** Parses the SVG and inspects decoded names and values, so encoding tricks do not get through. */
+	public static function is_safe_svg( $content ) {
+		if ( '' === trim( $content ) || ! class_exists( 'DOMDocument' ) || false !== strpos( $content, "\0" )
+			|| preg_match( '/<!ENTITY|<!DOCTYPE[^>]*\[|<\?xml-stylesheet/i', $content )
+			|| preg_match( '/<\?xml[^>]*encoding\s*=\s*["\'](?!utf-8|us-ascii|iso-8859-1)/i', $content ) ) {
+			return false;
+		}
+		$previous = libxml_use_internal_errors( true );
+		$dom      = new DOMDocument();
+		$loaded   = $dom->loadXML( $content, LIBXML_NONET );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+		if ( ! $loaded || ! $dom->documentElement || 'svg' !== strtolower( $dom->documentElement->localName ) ) {
+			return false;
+		}
+		$blocked = [ 'script', 'foreignobject', 'iframe', 'embed', 'object', 'handler', 'listener', 'audio', 'video' ];
+		foreach ( $dom->getElementsByTagName( '*' ) as $node ) {
+			$name = strtolower( $node->localName );
+			if ( in_array( $name, $blocked, true ) || 'http://www.w3.org/1999/xhtml' === $node->namespaceURI ) {
+				return false;
+			}
+			if ( 'style' === $name && preg_match( '/@import|javascript:|expression\s*\(|\\\\/i', $node->textContent ) ) {
+				return false;
+			}
+			foreach ( $node->attributes as $attribute ) {
+				$key   = strtolower( $attribute->localName );
+				$value = strtolower( (string) preg_replace( '/[\x00-\x20]+/', '', $attribute->value ) );
+				if ( 0 === strpos( $key, 'on' ) || false !== strpos( $value, 'javascript:' ) || false !== strpos( $value, 'vbscript:' ) ) {
+					return false;
+				}
+				if ( 'href' === $key && '' !== $value && ! preg_match( '~^(#|https?://|data:image/(png|jpe?g|gif|webp);)~', $value ) ) {
+					return false;
+				}
+				if ( 'attributename' === $key && preg_match( '/^(on|(xlink:)?href)/', $value ) ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 
 
 	public static function svg_media_thumbnail_css() {
