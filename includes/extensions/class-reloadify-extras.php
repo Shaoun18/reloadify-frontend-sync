@@ -305,6 +305,9 @@ class Reloadify_Extras {
 				if ( 'href' === $key && '' !== $value && ! preg_match( '~^(#|https?://|data:image/(png|jpe?g|gif|webp);)~', $value ) ) {
 					return false;
 				}
+				if ( 'style' === $key && false !== strpos( $value, '\\' ) ) {
+					return false;
+				}
 				if ( 'attributename' === $key && preg_match( '/^(on|(xlink:)?href)/', $value ) ) {
 					return false;
 				}

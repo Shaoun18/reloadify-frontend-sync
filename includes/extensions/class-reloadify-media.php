@@ -1746,7 +1746,7 @@ class Reloadify_Media {
 				if ( preg_match( '/\bloading\s*=/i', $matches[1] ) ) {
 					return $matches[0]; // Already has its own loading attribute -- leave it alone.
 				}
-				return '<iframe' . rtrim( $matches[1], " /" ) . ' loading="lazy">';
+				return '<iframe' . rtrim( preg_replace( '#(?<=[\s"\'])/\s*$#', '', $matches[1] ) ) . ' loading="lazy">';
 			},
 			$html
 		);

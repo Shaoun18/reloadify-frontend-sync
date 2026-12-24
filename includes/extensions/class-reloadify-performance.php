@@ -48,14 +48,14 @@ class Reloadify_Performance {
 		return $settings;
 	}
 
-	/**
-	 * Re-reads live server values into "desired", discarding anything the user
-	 * had typed but not saved. Used by the "Sync from server" action.
-	 */
+	/** Runtime (ini_set) settings: no files are written. */
+	public static function can_manage_runtime() {
+		return current_user_can( 'manage_options' ) && ( ! is_multisite() || is_super_admin() );
+	}
+
 	/** Server files are shared by the whole install: super admins only on multisite. */
 	public static function can_manage_server() {
-		return current_user_can( 'manage_options' )
-			&& ( ! is_multisite() || is_super_admin() )
+		return self::can_manage_runtime()
 			&& wp_is_file_mod_allowed( 'reloadify_server_config' );
 	}
 
@@ -99,6 +99,10 @@ class Reloadify_Performance {
 		}
 	}
 
+	/**
+	 * Re-reads live server values into "desired", discarding anything the user
+	 * had typed but not saved. Used by the "Sync from server" action.
+	 */
 	public static function sync_desired_with_live() {
 		$current = self::get_settings();
 
