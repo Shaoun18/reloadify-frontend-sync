@@ -1673,15 +1673,6 @@ class Reloadify_Media {
 		}
 	}
 
-	/** Drops a self-closing slash, but keeps one that ends an unquoted value such as src=https://a.co/e/ */
-	private static function strip_self_closing_slash( $attributes ) {
-		$attributes = rtrim( $attributes );
-		if ( '/' === substr( $attributes, -1 ) && ! preg_match( '#=\s*[^\s"\'=>][^\s>]*/$#', $attributes ) ) {
-			$attributes = rtrim( substr( $attributes, 0, -1 ) );
-		}
-		return $attributes;
-	}
-
 	/**
 	 * Feature-detects ffmpeg itself: whether the PHP functions needed to
 	 * run it are even callable (a lot of shared hosts disable exec/
@@ -1750,12 +1741,13 @@ class Reloadify_Media {
 		}
 
 		return preg_replace_callback(
-			'/<iframe\b([^>]*)>/i',
+			'/<iframe\b((?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+)>/i',
 			function ( $matches ) {
 				if ( preg_match( '/\bloading\s*=/i', $matches[1] ) ) {
 					return $matches[0]; // Already has its own loading attribute -- leave it alone.
 				}
-				return '<iframe' . self::strip_self_closing_slash( $matches[1] ) . ' loading="lazy">';
+				// Insert right after the tag name, so existing attributes are never rewritten.
+				return substr( $matches[0], 0, 7 ) . ' loading="lazy"' . substr( $matches[0], 7 );
 			},
 			$html
 		);
