@@ -508,7 +508,17 @@ class Reloadify_Minify {
 		}
 
 		if ( $options['collapse_whitespace'] ) {
-			$collapsed = preg_replace( '/\s{2,}/', ' ', $html );
+			// Collapse text between tags only; attribute values are left exactly as written.
+			$parts = preg_split( '#(<!--.*?-->|<[a-zA-Z/!](?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>)#s', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+			$collapsed = null;
+			if ( is_array( $parts ) ) {
+				foreach ( $parts as $index => $part ) {
+					if ( 0 === $index % 2 ) {
+						$parts[ $index ] = preg_replace( '/\s{2,}/', ' ', $part );
+					}
+				}
+				$collapsed = implode( '', $parts );
+			}
 			if ( is_string( $collapsed ) ) {
 				$html = $collapsed;
 			}

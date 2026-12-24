@@ -52,6 +52,53 @@ class Reloadify_Performance {
 	 * Re-reads live server values into "desired", discarding anything the user
 	 * had typed but not saved. Used by the "Sync from server" action.
 	 */
+	/** Server files are shared by the whole install: super admins only on multisite. */
+	public static function can_manage_server() {
+		return current_user_can( 'manage_options' )
+			&& ( ! is_multisite() || is_super_admin() )
+			&& wp_is_file_mod_allowed( 'reloadify_server_config' );
+	}
+
+	/** Strict allowlist: anything that is not a plain ini number/size/flag is dropped (blocks newline injection). */
+	public static function clean_value( $key, $value ) {
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+		$value = trim( (string) $value );
+		if ( in_array( $key, [ 'memory_limit', 'post_max_size', 'upload_max_filesize', 'realpath_cache_size' ], true ) ) {
+			$pattern = '/\A(?:-1|\d{1,11}[KMG]?)\z/i';
+		} elseif ( in_array( $key, [ 'opcache.enable', 'opcache.validate_timestamps' ], true ) ) {
+			$pattern = '/\A(?:0|1|on|off)\z/i';
+		} else {
+			$pattern = '/\A-?\d{1,9}\z/';
+		}
+		return preg_match( $pattern, $value ) ? $value : '';
+	}
+
+	public static function clean_desired( $desired ) {
+		$clean = [];
+		foreach ( array_keys( self::directive_map() ) as $key ) {
+			if ( isset( $desired[ $key ] ) ) {
+				$value = self::clean_value( $key, $desired[ $key ] );
+				if ( '' !== $value ) {
+					$clean[ $key ] = $value;
+				}
+			}
+		}
+		return $clean;
+	}
+
+	/** Keep only the three newest backups so they do not pile up. */
+	private static function prune_backups( $path ) {
+		$backups = glob( $path . '.reloadify-backup-*.bak' );
+		if ( is_array( $backups ) && count( $backups ) > 3 ) {
+			sort( $backups );
+			foreach ( array_slice( $backups, 0, -3 ) as $old ) {
+				wp_delete_file( $old );
+			}
+		}
+	}
+
 	public static function sync_desired_with_live() {
 		$current = self::get_settings();
 
@@ -91,7 +138,7 @@ class Reloadify_Performance {
 				? array_merge( $static_defaults['runtime_enabled'], $saved['runtime_enabled'] )
 				: $static_defaults['runtime_enabled'],
 			'desired' => isset( $saved['desired'] ) && is_array( $saved['desired'] )
-				? array_merge( $static_defaults['desired'], $saved['desired'] )
+				? array_merge( $static_defaults['desired'], self::clean_desired( $saved['desired'] ) )
 				: $static_defaults['desired'],
 		];
 
@@ -122,7 +169,7 @@ class Reloadify_Performance {
 		$incoming_desired = isset( $incoming['desired'] ) && is_array( $incoming['desired'] ) ? $incoming['desired'] : [];
 
 		foreach ( $map as $key => $info ) {
-			$value = isset( $incoming_desired[ $key ] ) ? sanitize_text_field( (string) $incoming_desired[ $key ] ) : $defaults['desired'][ $key ];
+			$value = isset( $incoming_desired[ $key ] ) ? self::clean_value( $key, $incoming_desired[ $key ] ) : $defaults['desired'][ $key ];
 			$clean['desired'][ $key ] = '' !== $value ? $value : $defaults['desired'][ $key ];
 		}
 
@@ -156,6 +203,11 @@ class Reloadify_Performance {
 
 
 	public static function attempt_server_override( $desired ) {
+		$desired = self::clean_desired( $desired );
+		if ( ! self::can_manage_server() ) {
+			$denied = [ 'success' => false, 'path' => '', 'message' => __( 'You are not allowed to change server configuration on this site.', 'reloadify-frontend-sync' ) ];
+			return [ 'user_ini' => $denied, 'htaccess' => $denied ];
+		}
 		$results = [
 			'user_ini'  => self::write_user_ini( $desired ),
 			'htaccess'  => self::write_htaccess( $desired ),
@@ -167,6 +219,10 @@ class Reloadify_Performance {
 	/* ---------------- DANGER ZONE ---------------- */
 
 	public static function attempt_opcache_override( $desired, $confirmed ) {
+		$desired = self::clean_desired( $desired );
+		if ( ! self::can_manage_server() ) {
+			return [ 'success' => false, 'path' => '', 'message' => __( 'You are not allowed to change server configuration on this site.', 'reloadify-frontend-sync' ) ];
+		}
 		if ( true !== $confirmed ) {
 			return [
 				'success' => false,
@@ -207,6 +263,8 @@ class Reloadify_Performance {
 				'message' => __( 'Aborted before making any changes: couldn\'t write a backup copy first.', 'reloadify-frontend-sync' ),
 			];
 		}
+
+		self::prune_backups( $path );
 
 		$lines = [];
 		foreach ( self::REAL_INI_KEYS as $key ) {
@@ -385,6 +443,8 @@ class Reloadify_Performance {
 		}
 
 		// Attempt to write
+		self::prune_backups( $path );
+
 		$result = insert_with_markers( $path, self::MARKER, $lines );
 
 		if ( ! $result ) {

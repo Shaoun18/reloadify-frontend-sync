@@ -37,7 +37,7 @@ class Reloadify_Rest {
 				[
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => [ __CLASS__, 'apply_opcache_override' ],
-					'permission_callback' => [ __CLASS__, 'permission_check' ],
+					'permission_callback' => [ __CLASS__, 'server_permission_check' ],
 				],
 			]
 		);
@@ -49,7 +49,7 @@ class Reloadify_Rest {
 				[
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => [ __CLASS__, 'apply_server_override' ],
-					'permission_callback' => [ __CLASS__, 'permission_check' ],
+					'permission_callback' => [ __CLASS__, 'server_permission_check' ],
 				],
 			]
 		);
@@ -61,7 +61,7 @@ class Reloadify_Rest {
 				[
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => [ __CLASS__, 'sync_performance' ],
-					'permission_callback' => [ __CLASS__, 'permission_check' ],
+					'permission_callback' => [ __CLASS__, 'server_permission_check' ],
 				],
 			]
 		);
@@ -166,7 +166,7 @@ class Reloadify_Rest {
 				[
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => [ __CLASS__, 'update_performance' ],
-					'permission_callback' => [ __CLASS__, 'permission_check' ],
+					'permission_callback' => [ __CLASS__, 'server_permission_check' ],
 				],
 			]
 		);
@@ -184,7 +184,7 @@ class Reloadify_Rest {
 		// Merge in any values from the request
 		if ( isset( $body['desired'] ) && is_array( $body['desired'] ) ) {
 			foreach ( $body['desired'] as $key => $value ) {
-				$desired[ $key ] = $value;
+				$desired[ $key ] = Reloadify_Performance::clean_value( $key, $value );
 			}
 		}
 
@@ -218,7 +218,7 @@ class Reloadify_Rest {
 		// Merge in any values from the request
 		if ( isset( $body['desired'] ) && is_array( $body['desired'] ) ) {
 			foreach ( $body['desired'] as $key => $value ) {
-				$desired[ $key ] = $value;
+				$desired[ $key ] = Reloadify_Performance::clean_value( $key, $value );
 			}
 		}
 		
@@ -368,6 +368,10 @@ class Reloadify_Rest {
 		$result = Reloadify_Extras::update_settings( $body );
 
 		return rest_ensure_response( $result );
+	}
+
+	public static function server_permission_check() {
+		return Reloadify_Performance::can_manage_server();
 	}
 
 	public static function permission_check() {
