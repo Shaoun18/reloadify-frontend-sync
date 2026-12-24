@@ -61,7 +61,7 @@ class Reloadify_Rest {
 				[
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => [ __CLASS__, 'sync_performance' ],
-					'permission_callback' => [ __CLASS__, 'server_permission_check' ],
+					'permission_callback' => [ __CLASS__, 'runtime_permission_check' ],
 				],
 			]
 		);
@@ -166,7 +166,7 @@ class Reloadify_Rest {
 				[
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => [ __CLASS__, 'update_performance' ],
-					'permission_callback' => [ __CLASS__, 'server_permission_check' ],
+					'permission_callback' => [ __CLASS__, 'runtime_permission_check' ],
 				],
 			]
 		);
@@ -368,6 +368,10 @@ class Reloadify_Rest {
 		$result = Reloadify_Extras::update_settings( $body );
 
 		return rest_ensure_response( $result );
+	}
+
+	public static function runtime_permission_check() {
+		return Reloadify_Performance::can_manage_runtime();
 	}
 
 	public static function server_permission_check() {
