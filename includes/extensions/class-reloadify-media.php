@@ -1741,12 +1741,13 @@ class Reloadify_Media {
 		}
 
 		return preg_replace_callback(
-			'/<iframe\b([^>]*)>/i',
+			'/<iframe\b((?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+)>/i',
 			function ( $matches ) {
 				if ( preg_match( '/\bloading\s*=/i', $matches[1] ) ) {
 					return $matches[0]; // Already has its own loading attribute -- leave it alone.
 				}
-				return '<iframe' . rtrim( preg_replace( '#(?<=[\s"\'])/\s*$#', '', $matches[1] ) ) . ' loading="lazy">';
+				// Insert right after the tag name, so existing attributes are never rewritten.
+				return substr( $matches[0], 0, 7 ) . ' loading="lazy"' . substr( $matches[0], 7 );
 			},
 			$html
 		);
